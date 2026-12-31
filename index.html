@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Takeform • UGC studio</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5ef;color:#202520;margin:0;font:16px system-ui}
+main{max-width:1060px;padding:24px;margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding-bottom:22px;border-bottom:1px solid #cdcec5;font-weight:750;font-size:22px;letter-spacing:-1px}
+mark{background:#d6fd71;border-radius:8px;padding:4px 9px;margin-right:8px}
+small,p{font-size:14px;color:#586159;line-height:1.5;letter-spacing:0;font-weight:400}
+h1{font-size:clamp(36px,6vw,64px);letter-spacing:-.06em;margin:32px 0}
+section{display:grid;grid-template-columns:1.35fr 1fr;gap:28px}
+form,aside{min-width:0;background:white;border-radius:24px;padding:26px}
+label{display:block;font-weight:650;margin:14px 0 8px}form>label:first-child{margin-top:0}
+input,textarea,button,select,a{font:inherit;color:inherit;border:1px solid #d8ddd2;border-radius:12px;padding:12px;background:white;max-width:100%}
+textarea,input[type=file],input[type=text]{width:100%}textarea{resize:vertical;min-height:150px;line-height:1.5}
+input[type=file]{padding:24px 12px;border:dashed 1px #889782;background:#f7f9f3}
+input[type=checkbox]{accent-color:#374c27;width:18px;height:18px;vertical-align:middle}
+button,a{display:block;text-align:center;cursor:pointer;background:#d6fd71;color:#182110;border:none;font-weight:700;width:100%;margin-top:20px;padding:16px;text-decoration:none}
+button:disabled{opacity:.55}aside{background:#1d2724;color:white;align-self:start}aside p{color:#d6ddd4;overflow-wrap:anywhere}
+.frame{aspect-ratio:9/16;width:85%;background:radial-gradient(ellipse at 25% 95%,#607d58,transparent 70%),#101815;display:grid;place-items:center;border-radius:18px;margin:20px auto;overflow:hidden}
+video{width:100%;height:100%;object-fit:contain}.frame b{font-size:42px;letter-spacing:-2px;color:#d6fd71}
+[hidden]{display:none}@media(max-width:720px){section{grid-template-columns:1fr}main{padding:16px}form,aside{padding:18px}header small{font-size:12px}}
+</style>
+<main>
+<header><span><mark>▶</mark>Takeform</span><small>UGC VIDEO STUDIO</small></header>
+<h1>Create a vertical ad</h1>
+<section>
+<form id="editor">
+<label for="media">01 &nbsp; Presenter and product</label>
+<input type="file" id="media" name="media" multiple required accept=".png,.jpg,.jpeg,.webp,.mp4,.mov,.m4v,.webm,.zip">
+<p>Presenter first, then product close-ups. ZIP files sort by name. Keep details centered for the vertical crop. 250 MiB total.</p>
+<div class="row"><label for="script">02 &nbsp; Voice-over</label>
+<select name="shots" aria-label="Duration" id="shots"><option value="8">40 sec</option><option value="9">45 sec</option><option selected value="10">50 sec</option><option value="11">55 sec</option><option value="12">60 sec</option></select></div>
+<textarea id="script" name="script" required placeholder="Write your English narration. Use one line per shot for precise cuts."></textarea>
+<small id="counter"></small>
+<label for="brief">03 &nbsp; Direction</label>
+<input type="text" name="brief" id="brief" maxlength="400" placeholder="Motion prompt for LTX" disabled>
+<label><input type="checkbox" name="captions" checked> Burn in subtitles</label>
+<label><input type="checkbox" name="ai" disabled> LTX presenter motion</label>
+<label><input type="checkbox" name="sync" disabled> MuseTalk lip sync</label>
+<p id="availability"></p>
+<button id="submitAd">Render ad →</button>
+</form>
+<aside id="output">
+<div class="row"><strong>Final cut</strong><span>720 × 1280</span></div>
+<div class="frame"><b id="ratio">9:16</b><video controls hidden playsinline id="player"></video></div>
+<p role="status" id="statusText">Your export will appear here with narration, music and cut effects.</p>
+<a id="save" hidden download="takeform.mp4">Download MP4</a>
+<button id="resume" hidden>Resume render</button>
+</aside>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id), form=el('editor'), statusText=el('statusText')
+function count(){
+ const n=Number(el('shots').value), words=el('script').value.match(/\S+/g)?.length||0
+ el('counter').textContent=words+' words · '+n+' shots · '+n+'–'+n*13+' words total'
+}
+form.oninput=count; count()
+fetch('options').then(r=>r.json()).then(c=>{
+ for(const key of ['ai','sync']) form.elements[key].disabled=!c[key]
+ el('brief').disabled=!c.ai
+ el('availability').textContent=(c.ai?'Enable LTX to animate your presenter.':'CPU editing • stills use camera zoom. LTX requires CUDA.')+(c.sync?'':' Lip sync unavailable.')
+})
+let job=localStorage.getItem('takeform')
+async function poll(){
+ el('submitAd').disabled=true
+ try{
+  const r=await fetch('jobs/'+job)
+  if(!r.ok)throw Error('Saved job unavailable')
+  const data=await r.json()
+  statusText.textContent=data.message
+  if(data.state==='running'){setTimeout(poll,2000);return}
+  if(data.state==='done'){
+   el('player').src=el('save').href='jobs/'+job+'/ad.mp4'
+   el('ratio').hidden=true
+   el('player').hidden=el('save').hidden=false
+  }else el('resume').hidden=false
+ }catch(e){statusText.textContent=e.message+' • Reload to reconnect.'}
+ el('submitAd').disabled=false
+}
+async function send(url,body){
+ el('submitAd').disabled=true
+ el('resume').hidden=el('player').hidden=el('save').hidden=true
+ el('ratio').hidden=false
+ el('output').scrollIntoView({behavior:'smooth'})
+ statusText.textContent='Preparing…'
+ try{
+  const r=await fetch(url,{method:'POST',body})
+  if(!r.ok)throw Error(r.status===413?'Upload too large':await r.text())
+  job=(await r.json()).id
+  localStorage.setItem('takeform',job)
+  poll()
+ }catch(e){statusText.textContent=e.message;el('submitAd').disabled=false}
+}
+el('resume').onclick=()=>send('jobs/'+job)
+form.onsubmit=e=>{e.preventDefault();send('jobs',new FormData(form))}
+if(job)poll()
+</script>
+</html>
