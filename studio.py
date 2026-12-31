@@ -98,6 +98,9 @@ def shot(d, i, ref, ai):
     # Alternate presenter with original product footage, keeping logos out of diffusion.
     source = ref
     crop = 'scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1'
+    if i % 2:
+        crop = 'scale=720:960:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:80,setsar=1'
+
     def media_input(name):
         suffix = Path(name).suffix
         if suffix in MOVIES:
@@ -117,6 +120,8 @@ def shot(d, i, ref, ai):
     else:
         inputs = ['-i', source]
         zoom = '1.07-on*0.00055' if i % 3 else '1+on*0.00055'
+        if i % 2:
+            zoom = '1'
         vf = crop + ",scale=2160:3840,zoompan=z='" + zoom + "':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d=125:s=720x1280:fps=25"
     ff(d, *inputs, '-vf', vf, '-an', '-t', '5', '-pix_fmt', 'yuv420p',
        '-preset', 'veryfast', '-crf', '16', '-c:v', 'libx264', 'take.mp4')
@@ -162,7 +167,9 @@ def render(d, update=print):
             continue
         update(f'Shot {i+1} of {n}')
         presenter = i % 2 == 0
-        ref = refs[0] if presenter or len(refs) == 1 else refs[1+i//2 % (len(refs)-1)]
+        count = cfg.get('portraits', 1)
+        choices = refs[:count] if presenter else (refs[count:] or refs)
+        ref = choices[(i//2) % len(choices)]
         narrate(d, i, line)
         shot(d, i, ref, presenter and cfg['ai'])
         if presenter and cfg['sync']:

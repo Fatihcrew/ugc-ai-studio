@@ -1,0 +1,16 @@
+test_export (test_studio.Pipeline.test_export) ... ok
+test_limits (test_studio.Pipeline.test_limits) ... ok
+test_web (test_studio.Pipeline.test_web) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 81.171s
+
+OK
+Shot 2 of 8
+Shot 3 of 8
+Shot 4 of 8
+Shot 5 of 8
+Shot 6 of 8
+Shot 7 of 8
+Shot 8 of 8
+Mixing and exporting
